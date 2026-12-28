@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Marker document granting medicine catalog and product image administration rights.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      "required": ["uid"]
+    },
+    "MedicineRecord": {
+      "title": "MedicineRecord",
+      "description": "Public medicine catalog record with verified manufacturer or supplier packaging image URLs.",
+      "type": "object",
+      "properties": {
+        "medicineId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "manufacturer": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ingredient": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "strength": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dosageForm": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "packSize": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Pain relief",
+            "Fever",
+            "Cold and cough",
+            "Allergy",
+            "Diabetes",
+            "Blood pressure",
+            "Vitamins and supplements",
+            "Digestive health",
+            "Skin care",
+            "First aid",
+            "Baby care",
+            "Personal care"
+          ]
+        },
+        "mrp": {
+          "type": "number"
+        },
+        "lowestPrice": {
+          "type": "number"
+        },
+        "lowestPharmacy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "lowestPharmacyUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "primaryImageUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "imageUrls": {
+          "type": "array",
+          "description": "Up to 8 verified packaging image URLs (HTTPS or app storage download URLs)."
+        },
+        "imageCaptions": {
+          "type": "array",
+          "description": "Up to 8 matching captions for the packaging images."
+        },
+        "imageSource": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "imageVerified": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "medicineId",
+        "name",
+        "brand",
+        "manufacturer",
+        "ingredient",
+        "strength",
+        "dosageForm",
+        "packSize",
+        "category",
+        "mrp",
+        "lowestPrice",
+        "lowestPharmacy",
+        "lowestPharmacyUrl",
+        "primaryImageUrl",
+        "imageUrls",
+        "imageCaptions",
+        "imageSource",
+        "imageVerified",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PriceHistoryEntry": {
+      "title": "PriceHistoryEntry",
+      "description": "Historical recorded price snapshot for a medicine from a verified source.",
+      "type": "object",
+      "properties": {
+        "medicineId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pharmacyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "price": {
+          "type": "number"
+        },
+        "mrp": {
+          "type": "number"
+        },
+        "recordedDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "recordedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "medicineId",
+        "pharmacyName",
+        "price",
+        "mrp",
+        "recordedDate",
+        "note",
+        "recordedBy",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role marker documents (server/console-managed only)."
+    },
+    "/medicines/{medicineId}": {
+      "schema": { "$ref": "#/entities/MedicineRecord" },
+      "description": "Public medicine catalog with verified packaging image URLs and gallery metadata."
+    },
+    "/medicines/{medicineId}/priceHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/PriceHistoryEntry" },
+      "description": "Historical verified price snapshots for each medicine."
+    }
+  }
+}

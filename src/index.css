@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --font-heading: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-brand: #2465B5;
+  --color-brand-dark: #1B4F8F;
+  --color-brand-soft: #EBF3FD;
+  --color-accent: #FFD54A;
+  --color-accent-dark: #F2C430;
+  --color-canvas: #F5F9FF;
+  --color-ink: #13263E;
+  --color-ink-secondary: #4A5E7A;
+  --color-ink-muted: #647894;
+  --color-line: #DCE7F5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F5F9FF;
+    color: #13263E;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: var(--font-heading);
+  }
+}
+
+/* Smooth focus rings matching MedicMall brand */
+:focus-visible {
+  outline: 2px solid #2465B5;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,195 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'rajshreepatil001@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isSafeOptionalHttpsUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https://.*'));
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Pain relief',
+        'Fever',
+        'Cold and cough',
+        'Allergy',
+        'Diabetes',
+        'Blood pressure',
+        'Vitamins and supplements',
+        'Digestive health',
+        'Skin care',
+        'First aid',
+        'Baby care',
+        'Personal care'
+      ];
+    }
+
+    function isValidImageUrlList(listVal) {
+      return listVal is list
+        && listVal.size() <= 8
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 600 && listVal[0].matches('^https://.*')));
+    }
+
+    function isValidCaptionList(listVal) {
+      return listVal is list
+        && listVal.size() <= 8
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 160));
+    }
+
+    function isValidMedicineRecord(data, medicineId) {
+      let allowedKeys = [
+        'medicineId', 'name', 'brand', 'manufacturer', 'ingredient', 'strength',
+        'dosageForm', 'packSize', 'category', 'mrp', 'lowestPrice',
+        'lowestPharmacy', 'lowestPharmacyUrl', 'primaryImageUrl', 'imageUrls',
+        'imageCaptions', 'imageSource', 'imageVerified', 'updatedBy',
+        'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowedKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.medicineId is string && data.medicineId == medicineId && isValidId(data.medicineId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.brand is string && data.brand.size() <= 120
+        && data.manufacturer is string && data.manufacturer.size() <= 120
+        && data.ingredient is string && data.ingredient.size() <= 240
+        && data.strength is string && data.strength.size() <= 80
+        && data.dosageForm is string && data.dosageForm.size() <= 120
+        && data.packSize is string && data.packSize.size() <= 80
+        && data.category is string && isValidCategory(data.category)
+        && data.mrp is number && data.mrp >= 0 && data.mrp <= 1000000
+        && data.lowestPrice is number && data.lowestPrice >= 0 && data.lowestPrice <= 1000000
+        && data.lowestPharmacy is string && data.lowestPharmacy.size() <= 80
+        && isSafeOptionalHttpsUrl(data.lowestPharmacyUrl, 500)
+        && isSafeOptionalHttpsUrl(data.primaryImageUrl, 600)
+        && isValidImageUrlList(data.imageUrls)
+        && isValidCaptionList(data.imageCaptions)
+        && data.imageSource is string && data.imageSource.size() <= 160
+        && data.imageVerified is bool
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPriceHistoryEntry(data, medicineId) {
+      let allowedKeys = [
+        'medicineId', 'pharmacyName', 'price', 'mrp',
+        'recordedDate', 'note', 'recordedBy', 'createdAt'
+      ];
+      return data.keys().hasAll(allowedKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.medicineId is string && data.medicineId == medicineId && isValidId(data.medicineId)
+        && data.pharmacyName is string && data.pharmacyName.size() >= 1 && data.pharmacyName.size() <= 80
+        && data.price is number && data.price >= 0 && data.price <= 1000000
+        && data.mrp is number && data.mrp >= 0 && data.mrp <= 1000000
+        && data.recordedDate is string && data.recordedDate.size() == 10 && data.recordedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.note is string && data.note.size() <= 160
+        && data.recordedBy is string && data.recordedBy == request.auth.uid && data.recordedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Startup connectivity probe (read-only) ----
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // ---- Admin role markers (never writable from clients) ----
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isBootstrappedAdmin());
+      allow list, write: if false;
+    }
+
+    // ---- Public Medicine Catalog & Image Metadata ----
+    match /medicines/{medicineId} {
+      allow get: if isValidId(medicineId);
+      allow list: if resource.data.category is string;
+
+      allow create: if isVerifiedUser()
+        && isValidId(medicineId)
+        && isValidMedicineRecord(incoming(), medicineId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(medicineId)
+        && isValidMedicineRecord(incoming(), medicineId)
+        && incoming().medicineId == existing().medicineId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'primaryImageUrl', 'imageUrls', 'imageCaptions', 'imageSource',
+            'imageVerified', 'updatedBy', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'brand', 'manufacturer', 'ingredient', 'strength',
+            'dosageForm', 'packSize', 'category', 'mrp', 'lowestPrice',
+            'lowestPharmacy', 'lowestPharmacyUrl', 'primaryImageUrl',
+            'imageUrls', 'imageCaptions', 'imageSource', 'imageVerified',
+            'updatedBy', 'updatedAt'
+          ])
+        )
+        && isAdmin();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(medicineId)
+        && isAdmin();
+
+      // ---- Verified Price History Subcollection ----
+      match /priceHistory/{entryId} {
+        allow get: if isValidId(medicineId) && isValidId(entryId);
+        allow list: if resource.data.medicineId == medicineId;
+
+        allow create: if isVerifiedUser()
+          && isValidId(medicineId)
+          && isValidId(entryId)
+          && isValidPriceHistoryEntry(incoming(), medicineId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/medicines/$(medicineId))
+          && isAdmin();
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(medicineId)
+          && isValidId(entryId)
+          && isAdmin();
+      }
+    }
+  }
+}
